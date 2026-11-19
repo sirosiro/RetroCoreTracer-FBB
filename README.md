@@ -111,10 +111,72 @@ graph TD
     TOP --> CTRL
 ```
 
-- **第1層: ハードウェア RTL 層 (`rtl/`)**: Verilog-2001 準拠の Z80 プロセッサコア。Verilator によるサイクル精度シミュレーションを前提に最適化。
-- **第2層: シミュレータ＆ハーネス層 (`src/`)**: 64KB RAM、Intel HEX パーサ、スナップショット履歴バッファ、UNIX ソケット / JSON-RPC 通信デーモン。
+- **第1層: ハードウェア RTL 層 (`rtl/`)**: Verilog-2001 準拠のクリーンルーム Z80 プロセッサコア。Verilator によるサイクル精度シミュレーションおよび実機 FPGA 合成を前提とした純粋なハードウェア記述（合成可能 RTL）。
+- **第2層: シミュレータ＆ハーネス層 (`src/`)**: Verilator でコンパイルされた RTL を実用的なシミュレータとして外側から包み込む C++ ハーネス層。64KB 同期 RAM モデル、Intel HEX パーサ、決定論的タイムトラベル用リングバッファ、UNIX ソケット / JSON-RPC 通信デーモンを提供。
 - **第3層: DPPA 動的ペイン層 (`panes/`, `pane/`, `scripts/`)**: F-BB ダッシュボードの Dockview にホットマウントされる React ESM コンポーネント群（7 分割ペイン＋統合ペイン）、Z80 アセンブラリスティング連動パーサ (`asm_to_program.py`)、および動的逆アセンブルスクリプト (`hex_to_program.py`)。
 - **第4層: 外部検証シナリオ層 (`scenario/`)**: F-BB の GTR/DTS (`config.gtr` / `config.dts`)、C-Shim、UIO ドライバと連携するエンドツーエンド検証環境。
+
+### 4.1 エンドツーエンドの実行データフロー
+
+アセンブラソースコードの指定から、Verilog RTL での回路実行、そしてダッシュボードでの可視化までのデータフローは以下の通り完全に一元化されています。
+
+```mermaid
+flowchart TD
+    ASM["examples/*.asm (Z80アセンブラ)"] -->|JIT自動アセンブル| HEX["/tmp/rct_active.hex (機械語バイナリ)"]
+    ASM -->|構造化JSON生成| JSON["/tmp/rct_active_program.json"]
+
+    subgraph Backend ["【バックエンド: C++ ハーネス & Verilog RTL】"]
+        HEX -->|ROM領域へロード| MEM["memory.hpp (64KB RAM)"]
+        DAEMON["bin/rct_z80_daemon"] -->|Verilatorクロック駆動| RTL["Verilog RTL (z80_top.v)"]
+        MEM <-->|アドレス/データバス| RTL
+        RTL -->|レジスタ/信号抽出| SHM["/dev/uio0 共有MMIOバス"]
+    end
+
+    subgraph Frontend ["【フロントエンド: DPPA Web UI スタジオ】"]
+        JSON -->|プログラム読込| STORE["RCT Store v12 (ブラウザ内エンジン)"]
+        DTS["config.dts (Devicetree SSOT)"] -->|ROM/RAM境界情報| STORE
+        STORE -->|リアルタイム描画| PANES["DPPA 7ペイン (Canvas, CodeView, Regs, Memory等)"]
+        STORE <-->|MMIO双方向同期| SHM
+        SHM -->|時系列波形記録| TRACER["F-BB 標準 Tracer (オシロスコープ)"]
+    end
+```
+
+### 4.2 第2層（シミュレータ＆ハーネス）の内部構造
+
+第1層の Verilog RTL は、将来的な本物の FPGA チップへの合成を見据えた**純粋なハードウェア記述**です。そのため、RTL 単体には「ファイルを読み込む機能」や「時間を巻き戻す（Undo）機能」、「外部通信ソケット」を持たせず、余計なデバッグ回路による汚染を排除しています。
+
+この「裸の CPU 回路」を取り囲み、実用的なビジュアルシミュレータとして成立させているのが **第2層（`src/`）** です。
+
+```mermaid
+flowchart TD
+    subgraph Layer2 ["第2層: シミュレータ＆ハーネス (src/)"]
+        HEX_LOAD["hex_loader.hpp (Intel HEX パーサ)"]
+        MEM_MODEL["memory.hpp (64KB 同期 RAM / ROM保護)"]
+        SNAP_BUF["snapshot_history.hpp (不変リングバッファ)"]
+        DAEMON["z80_daemon.cpp / main.cpp (デーモン統括)"]
+
+        subgraph Layer1 ["第1層: クリーンルーム Verilog RTL (rtl/)"]
+            TOP["z80_top.v (Verilator C++ モデル)"]
+            TOP -->|デコード| CTRL["z80_control.v (FSM)"]
+            TOP -->|演算| ALU["z80_alu.v (ALU)"]
+            TOP -->|保持| REGS["z80_registers.v (レジスタ)"]
+        end
+
+        HEX_LOAD -->|バイナリ配置| MEM_MODEL
+        MEM_MODEL <-->|MREQ, RD, WR, バス信号| TOP
+        DAEMON -->|クロック駆動| TOP
+        TOP -->|プローブ信号抽出| SNAP_BUF
+        SNAP_BUF -->|Backstep時の過去状態注入| TOP
+    end
+
+    EXT_HEX["/tmp/rct_active.hex"] -->|読込| HEX_LOAD
+    DAEMON -->|テレメトリ通知| EXT_SHM["F-BB MMIO バス (/dev/uio0)"]
+```
+
+- **`hex_loader.hpp`**: アセンブラから生成された Intel HEX ファイルをパースし、指定番地に配置します。
+- **`memory.hpp`**: Z80 が読み書きする 64KB メモリ空間の実体です。RTL が `/MREQ=0, /RD=0` をアサートするとデータを返し、`/WR=0` で書き込みを実行します。DTS で定義された ROM 領域への書き込み保護もここで判定・遮断されます。
+- **`snapshot_history.hpp`**: 1 クロック進むごとに全レジスタ値および「直前に変更されたメモリの番地と元の値（Undo Diff）」を不変リングバッファに常時記録します。「Backstep（巻き戻し）」実行時は、過去のスナップショットを第1層の `restore_*` ポートへ注入してフリップフロップを過去状態へ同期させ、変更されたメモリを逆順に復元します。
+- **`z80_daemon.cpp` / `main.cpp`**: これらを束ねて `./bin/rct_z80_daemon` をビルドし、バックグラウンドで Verilator RTL をサイクル駆動します。
 
 ---
 
@@ -187,19 +249,19 @@ Language                         files          blank        comment           c
 JavaScript                           8            840            199          14512
 Verilog-SystemVerilog                4            274            128           2518
 Python                               4            116             84           1415
+Markdown                             4            135              0            579
 C++                                  2             52             12            577
-Markdown                             4            122              0            530
 JSON                                10              0              0            441
-Assembly                             4             86            165            318
+Assembly                             4             87            165            318
 C/C++ Header                         5             48             11            297
 Bourne Shell                         1             11              6            105
 CMake                                2             11              0             60
 C                                    1             11              1             59
 -----------------------------------------------------------------------------------
-SUM:                                45           1571            606          20832
+SUM:                                45           1585            606          20881
 -----------------------------------------------------------------------------------
 ```
-*(ドキュメント Markdown 等を含む総行数は 23,009 行)*
+*(ドキュメント Markdown 等を含む総行数は 23,072 行)*
 
 ---
 
