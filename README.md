@@ -35,7 +35,7 @@
    - **RCT Breakpoints**: PC アドレス一致（PC_MATCH）等のブレークポイント登録・管理・ヒット時自動停止。
 
 5. **Z80 アセンブラソース (`.asm`) 直接読込＆リスティング連動 Code View (コメント・設計意図の完全保持)**:
-   - `fbb lab scenario/ my_code.asm` や `./start_lab.sh` に Z80 アセンブラソース (`.asm`) を直接指定して即時実行可能。
+   - `fbb lab ./plugins/RetroCoreTracer-FBB/scenario/ my_code.asm` や `./start_lab.sh` に Z80 アセンブラソース (`.asm`) を直接指定して即時実行可能。
    - オープンソースの高速 Z80 クロスアセンブラ `z80asm`（または `pasmo`）と自動連携し、1 パスでシミュレータ用 Intel HEX (`/tmp/rct_active.hex`) とリッチな構造化プログラム JSON (`/tmp/rct_active_program.json`) を同時生成。
    - 従来の「HEX 逆アセンブル」では消失していたブロック設計メモ、行コメント（`; ...`）、空行、ラベル定義を Code View 上に完全再現。コメント行はイタリック・グレー表示で全幅結合し、コードリーディング性を大幅に向上。
    - `INCLUDE "other.asm"` による複数ファイル分割・モジュール構成にも完全対応（リスティング出力の `# File ...` ヘッダー境界を自動認識し、ファイルセパレーターとして UI 描画）。
@@ -47,8 +47,8 @@
    - アルゴリズム検証用プログラム `examples/rle_codec.asm`（ランレングス圧縮・展開・自己検証）および `examples/edge-case_stress_test.asm`（ジャンプテーブル、インデックス相対、ビット操作、裏レジスタ、DAA を網羅した自己検証 VM ストレステスト）を完全サポート。
 
 6. **F-BB コア非侵襲アーキテクチャ (Zero Core Modification)**:
-   - `~/.fbb/plugins/fbb-plugin-rct-z80` のシンボリックリンクにより F-BB 側にプラグインとして自動登録。
-   - `bin/fbb plugin list`、`bin/fbb plugin validate`、`bin/fbb test`、および `./start_lab.sh` からシームレスに認識・起動。
+   - `fbb plugin install`（または `fbb plugin link`）により F-BB ルートの `./plugins/` 配下（実体: `~/.fbb/plugins/`）にプラグインとして自動登録。
+   - `fbb plugin list`、`fbb plugin validate`、`fbb test`、`fbb lab`、および `./start_lab.sh` からシームレスに認識・起動。
 
 7. **F-BB 標準 Register Monitor / Register State Tracer 完全統合**:
    - Z80 の全 17 レジスタ（Control/Status, PC, SP, AF, BC, DE, HL, IX, IY, FLAGS, AF', BC', DE', HL'）を F-BB の UIO MMIO 共有メモリ（`/tmp/vfpga_z80`）へ完全マッピング。
@@ -284,60 +284,63 @@ cmake --build build
 フィボナッチ数列プログラムのロード、前進クロックステップ実行、およびバックステップ（Undo）による過去状態復元がコンソール上で検証されます。
 
 ### 3. F-BB へのプラグイン認識と仕様検証
-F-BB の統一 CLI を使用してプラグインの認識状況と適合性を確認します。
+F-BB ルートディレクトリから、統合 CLI（`fbb`）を使用してプラグインの認識状況と適合性を確認します。
 
 ```bash
 cd <FPGA-BoardlessBenchのディレクトリ>
 
+# プラグインのインストール（未導入の場合）またはローカルリンク
+# fbb plugin install https://github.com/sirosiro/RetroCoreTracer-FBB
+
 # プラグイン一覧の表示 (Hybrid / Ready (Binary) として表示されます)
-bin/fbb plugin list
+fbb plugin list
 
 # PPA プラグイン仕様検証
-bin/fbb plugin validate ../RetroCoreTracer-FBB
+fbb plugin validate ./plugins/RetroCoreTracer-FBB
 
 # DPPA 動的ペイン仕様検証 (統合ペイン)
-bin/fbb plugin validate ../RetroCoreTracer-FBB/pane
+fbb plugin validate ./plugins/RetroCoreTracer-FBB/pane
 
 # DPPA 動的ペイン仕様検証 (各マルチペイン)
-bin/fbb plugin validate ../RetroCoreTracer-FBB/panes/rct-code-view
-bin/fbb plugin validate ../RetroCoreTracer-FBB/panes/rct-stack
-bin/fbb plugin validate ../RetroCoreTracer-FBB/panes/rct-registers
-bin/fbb plugin validate ../RetroCoreTracer-FBB/panes/rct-controller
-bin/fbb plugin validate ../RetroCoreTracer-FBB/panes/rct-memory
-bin/fbb plugin validate ../RetroCoreTracer-FBB/panes/rct-canvas
-bin/fbb plugin validate ../RetroCoreTracer-FBB/panes/rct-breakpoints
+fbb plugin validate ./plugins/RetroCoreTracer-FBB/panes/rct-code-view
+fbb plugin validate ./plugins/RetroCoreTracer-FBB/panes/rct-stack
+fbb plugin validate ./plugins/RetroCoreTracer-FBB/panes/rct-registers
+fbb plugin validate ./plugins/RetroCoreTracer-FBB/panes/rct-controller
+fbb plugin validate ./plugins/RetroCoreTracer-FBB/panes/rct-memory
+fbb plugin validate ./plugins/RetroCoreTracer-FBB/panes/rct-canvas
+fbb plugin validate ./plugins/RetroCoreTracer-FBB/panes/rct-breakpoints
 ```
 
 ### 4. F-BB テストランナーによるエンドツーエンド検証
 F-BB のシミュレーションフレームワーク（C-Shim + Verilator + MMIO）を通じてシナリオを自動実行します。
 
 ```bash
-bin/fbb test ../RetroCoreTracer-FBB/scenario/
+fbb test ./plugins/RetroCoreTracer-FBB/scenario/
 ```
 
 ### 5. Web ダッシュボードによるインタラクティブ実行
-統合ランナーを起動し、ブラウザからビジュアルトレーサーを使用します。`fbb lab` または `start_lab.sh` の引数に対象の `.asm`（Z80 アセンブラソース）または `.hex`（Intel HEX）ファイルを指定することで、任意の Z80 プログラムを Code View およびシミュレータへ即時ロードして実行可能です。
+F-BB ルートディレクトリから統合ランナーを起動し、ブラウザからビジュアルトレーサーを使用します。`fbb lab` または `start_lab.sh` の引数に対象の `.asm`（Z80 アセンブラソース）または `.hex`（Intel HEX）ファイルを指定することで、任意の Z80 プログラムを Code View およびシミュレータへ即時ロードして実行可能です。
 
 ```bash
 # 1. Z80 アセンブラソース (.asm) を直接指定して起動 (コメントや設計メモを保持したリッチ Code View)
-fbb lab scenario/ examples/fibonacci.asm
+fbb lab ./plugins/RetroCoreTracer-FBB/scenario/ examples/fibonacci.asm
 # または
-./start_lab.sh ../RetroCoreTracer-FBB/scenario/ examples/fibonacci.asm
+./start_lab.sh ./plugins/RetroCoreTracer-FBB/scenario/ examples/fibonacci.asm
 
 # 2. ランレングス圧縮 (RLE) エンコード/デコード＆自己検証テスト (.asm) を指定して起動
-fbb lab scenario/ examples/rle_codec.asm
+fbb lab ./plugins/RetroCoreTracer-FBB/scenario/ examples/rle_codec.asm
 
 # 3. Z80 高度エッジケース・自己検証 VM ストレステスト (.asm) を指定して起動
-fbb lab scenario/ examples/edge-case_stress_test.asm
+fbb lab ./plugins/RetroCoreTracer-FBB/scenario/ examples/edge-case_stress_test.asm
 
 # 4. 任意の HEX ファイル（ループテスト）を指定して起動 (従来の HEX も完全サポート)
-fbb lab scenario/ examples/z80_loop_test.hex
+fbb lab ./plugins/RetroCoreTracer-FBB/scenario/ examples/z80_loop_test.hex
 
-# 4. スタック・サブルーチン呼出テストを指定して起動
-fbb lab scenario/ examples/z80_stack_test.hex
+# 5. スタック・サブルーチン呼出テストを指定して起動
+fbb lab ./plugins/RetroCoreTracer-FBB/scenario/ examples/z80_stack_test.hex
 
-# 5. 引数を省略した場合は、デフォルトでフィボナッチ数列デモ (examples/fibonacci.asm) が自動アセンブル・起動します
-fbb lab scenario/
+# 6. 引数を省略した場合は、デフォルトでフィボナッチ数列デモ (examples/fibonacci.asm) が自動アセンブル・起動します
+fbb lab ./plugins/RetroCoreTracer-FBB/scenario/
 ```
 
 #### Z80 アセンブラ (`.asm`) 自動連携とリスティングモードのメリット
