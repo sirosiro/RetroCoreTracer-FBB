@@ -25,7 +25,7 @@ RTL は以下の 4 つの独立した Verilog-2001 モジュールで構成さ�
 
 ## 2. 可観測性 (Observability) とタイムトラベル用ポート
 
-RetroCoreTracer の核である **「Bus Glow（バス光彩）」** と **「Backstep（巻き戻し）」** を実現するため、通常の CPU ピンに加え、以下の専用ポートを `z80_top` の外部に明示的に引き出している。
+RetroCoreTracer の核である **「Bus Glow（バス発光表示）」** と **「Backstep（巻き戻し）」** を実現するため、通常の CPU ピンに加え、以下の専用ポートを `z80_top` の外部に明示的に引き出している。
 
 ### 2.1. テレメトリ観測用プローブ (Probe Out)
 - `probe_pc[15:0]`: 現在実行中のプログラムカウンタ。
@@ -34,7 +34,7 @@ RetroCoreTracer の核である **「Bus Glow（バス光彩）」** と **「Ba
 - `probe_af_alt[15:0]`, `probe_bc_alt[15:0]`, `probe_de_alt[15:0]`, `probe_hl_alt[15:0]`: 裏レジスタ。
 - `probe_ix[15:0]`, `probe_iy[15:0]`, `probe_sp[15:0]`: インデックス・スタックポインタ。
 - `probe_flags[7:0]`: フラグビット（S, Z, Y, H, X, PV, N, C）。
-- `probe_bus_active`: アドレス/データバスアクセス中フラグ（UIの光彩トリガー）。
+- `probe_bus_active`: アドレス/データバスアクセス中フラグ（UIの発光表示トリガー）。
 
 ### 2.2. タイムトラベル（Undo 復元）用インジェクションポート (Restore In)
 - `restore_en`: 1 の時、通常クロック進行を停止し、外部からレジスタ状態を直接上書き復元する。

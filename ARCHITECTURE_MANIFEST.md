@@ -9,12 +9,12 @@
 ## 1. 核となる設計理念 (Core Intent & Philosophy)
 
 1. **「計算の本質を可視化する (Visualizing the Essence of Computation)」**:
-   単なる命令シミュレーションにとどまらず、Verilog HDL によるサイクル正確なハードウェア回路（RTL）の脈動、アドレス・データバスの信号伝播（Bus Glow）、レジスタとフラグの微細な変化を一切の妥協なく可視化する。
+   単なる命令シミュレーションにとどまらず、Verilog HDL によるサイクル正確なハードウェア回路（RTL）の動作、アドレス・データバスの信号伝播（Bus Glow）、レジスタとフラグの微細な変化を一切の妥協なく可視化する。
 2. **時間を巻き戻すタイムトラベル・デバッグ (Deterministic Time-Travel & Backstepping)**:
    実機の FPGA やシリコンチップでは不可能な「過去への巻き戻し（Undo / Backstep）」を、不変スナップショット履歴バッファにより決定論的かつ 100% の精度で実現する。
-3. **F-BB PPA 5.1 & DPPA v1.0 のリファレンス・フラグシップ実装 (Zero-Touch & Zero-Build)**:
+3. **F-BB PPA & DPPA v1.0 のリファレンス実装 (Zero-Touch & Zero-Build)**:
    F-BB 本体のコードを 1 行も改変せず、完全な外部リポジトリとして「ハードウェアエミュレーション（PPA）」と「リッチな動的スタジオ UI（DPPA）」をシームレスに結合する。
-4. **知財の完全なクリーンルーム開発 (Pure-Intent License Strategy)**:
+4. **知財の完全なクリーンルーム開発 (Clean-Room License Strategy)**:
    外部の GPL/LGPL コア（T80, A-Z80 等）のコード混入を一切排除し、主要命令から第一原理に基づいて自作することで、100% クリーンな MIT ライセンスを維持する。
 
 ---
@@ -61,7 +61,7 @@ F-BB Dockview ワークスペースに対応した 7 つの独立特化型ペイ
 
 ### 2.2 F-BB ダッシュボード時刻同期・安全ガード (`fbb_dashboard_sync`)
 F-BB 本体の `BroadcastChannel('fbb_dashboard_sync')` を全 RCT ペインが購読する。
-F-BB 側で過去スナップショットをタイムトラベル閲覧中（`!isLive`）は、RCT 側の全ペインに `[TIME-TRAVELING]` バッジを表示して過去状態に表示を連動させるとともに、物理シミュレーションを進行・巻き戻すボタン（Step, Backstep, Run）を無効化（Disabled）し、物理状態と表示状態の乖離を原理的に防止する。
+F-BB 側で過去スナップショットをタイムトラベル閲覧中（`!isLive`）は、RCT 側の全ペインに `[TIME-TRAVELING]` バッジを表示して過去状態に表示を連動させるとともに、RTL シミュレーションを進行・巻き戻すボタン（Step, Backstep, Run）を無効化（Disabled）し、シミュレーション状態と表示状態の乖離を構造的に防止する。
 
 ---
 
@@ -183,5 +183,5 @@ CIP の規範に基づき、すべてのソースコード（Verilog, C++, React
 
 ### ADR #004: F-BB 標準 Tracer 連携と非破壊追記型タイムトラベル（Append-Only Time-Travel & UI Guard）
 - **Status:** 承認済 (Accepted)
-- **Context:** F-BB 標準の Tracer ペイン（オシロスコープ波形）で Z80 レジスタが可視化されず、またタイムトラベル操作が RCT 独自 Backstep と二重化して画面内の時間軸分裂を招いていた。
+- **Context:** F-BB 標準の Tracer ペイン（オシロスコープ波形）で Z80 レジスタが可視化されず、またタイムトラベル操作が RCT 独自 Backstep と二重化して画面内の時間軸不整合を招いていた。
 - **Decision:** `config.gtr` に Z80 主要内部レジスタを MMIO マッピングして F-BB 側に履歴管理を一本化（Single Source of Truth 化）。Backstep は履歴を削除しない追記型とし、波形の時間軸連続性と実験トレーサビリティを完全担保する。F-BB タイムトラベル閲覧中は RCT ペインにバッジを表示し、シミュレータ操作ボタンを無効化（UI Guard）して状態乖離を防止する。

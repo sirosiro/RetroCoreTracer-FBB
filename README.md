@@ -2,7 +2,7 @@
 
 🌐 [English (Google Translate)](https://translate.google.com/translate?sl=ja&tl=en&u=https://github.com/sirosiro/RetroCoreTracer-FBB)
 
-**RetroCoreTracer-FBB** は、[FPGA-BoardlessBench (F-BB)](https://github.com/sirosiro/FPGA-BoardlessBench) の **PPA 5.1 (Peripheral Plugin Architecture)** および **DPPA v1.0 (Dashboard Pane Plugin Architecture)** を実証・ドッグフーディングするために開発された、外部独立型の Z80 CPU RTL ビジュアルトレーサー＆スタジオプラグインです。
+**RetroCoreTracer-FBB** は、[FPGA-BoardlessBench (F-BB)](https://github.com/sirosiro/FPGA-BoardlessBench) の **PPA (Peripheral Plugin Architecture)** および **DPPA v1.0 (Dashboard Pane Plugin Architecture)** を実証・ドッグフーディングするために開発された、外部独立型の Z80 CPU RTL ビジュアルトレーサー＆スタジオプラグインです。
 
 クリーンルーム（完全スクラッチ）から設計された Verilog-2001 Z80 CPU コア、C++ サイクルシミュレータ、決定論的タイムトラベル（Undo / Backstepping）エンジン、Z80 アセンブラ (`.asm`) 直接読込＆リスティング連動 Code View エンジン、動的 Intel HEX デコーダ、および Dockview に自由に配置可能な 7 個の独立した動的 UI ペイン（DPPA）を提供します。F-BB 本体のコードを 1 行も変更することなく、完全なプラグアンドプレイを実現しています。
 
@@ -14,13 +14,13 @@
 
 1. **クリーンルーム自作 Verilog-2001 RTL (100% MIT ライセンス)**:
    - 既存の GPL / LGPL 実装（TV80 や T80 等）に一切依存せず、ゼロベースから命令デコーダ・ALU・レジスタファイルを構築。知的財産権の懸念がなく、教材・商用利用にも最適です。
-   - バス光彩（Bus Glow）用プローブピンおよびスナップショット状態復元ポート（Undo ポート）をハードウェアレベルでネイティブ装備。
+   - バス発光表示（Bus Glow）用プローブピンおよびスナップショット状態復元ポート（Undo ポート）をハードウェアレベルでネイティブ装備。
 
 2. **決定論的タイムトラベル (Backstepping / Undo)**:
    - リングバッファによる `SnapshotHistory` を備え、命令サイクルごとの全レジスタ・フラグ・バス信号・PC を完全保存。
    - 実行済みのサイクルを過去方向へ巻き戻すバックステップ（タイムトラベル実行）をサポート。
 
-3. **リアルタイム Bus Glow (バス光彩アニメーション)**:
+3. **リアルタイム Bus Glow (バス発光表示アニメーション)**:
    - MREQ, IORQ, RD, WR, M1 などの制御信号およびアドレス/データバスの活性状態を SVG で動的に可視化。
    - ズームイン/アウト・リセット機能を備えたインタラクティブなコア・キャンバス。
 
@@ -28,7 +28,7 @@
    - `BroadcastChannel ('fbb_rct_sync')` および共有ステートストアを介して、全ペインが完全リアルタイムに双方向同期。
    - **RCT Controller (Top Toolbar)**: Step, Backstep, Run, Stop, Reset, クロック周波数（スピード）調整スライダー。
    - **RCT Code View**: 構造化逆アセンブルリスト（Addr, Bytes, Label, Mnemonic, Dest, Src, Comment）と実行中 PC 行の追従ハイライト。各カラム境界のマウスドラッグによる無段階列幅リサイズ機能、および F-BB ダッシュボードの「Save Layout」と連動した列幅の永続保存・復元（`fbb_layout.json` / `localStorage`）を完備。長大ラベルも被らず快適にブラウジング可能（初期幅 140px、`[Reset Cols]` ボタン付き）。
-   - **RCT Core Canvas**: Bus Glow SVG 動的バス光彩アニメーション、インタラクティブ・ズーム操作。
+   - **RCT Core Canvas**: Bus Glow SVG 動的バス発光表示アニメーション、インタラクティブ・ズーム操作。
    - **RCT Registers & Flags**: メインレジスタ (AF, BC, DE, HL)、裏レジスタ (AF', BC', DE', HL')、インデックス (IX, IY)、特殊レジスタ (SP, PC, I, R, IM)、各フラグ (S, Z, H, PV, N, C)、更新ハイライトバッジ（`[POPPED]`, `[LOADED]` 等）。
    - **RCT Stack**: Z80 規約準拠スタックポインタ（初期値 `0x0000` / プレデクリメントにより `0xFFFE..0xFFFF` に配置）、プッシュ・ポップ・サブルーチン呼出階層追従、リアルタイム Hex/ASCII インスペクタ。
    - **RCT Memory Map & Hex Viewer**: 64KB メモリアドレス空間（`0x0000`〜`0xFFFF`）の完全なフラット RAM ビジュアライザおよびリアルタイム Hex / ASCII ダンプビュー。`ORG 0x0200` などの疎なメモリ配置（`memoryMap`）のロード、および `LD (DE), A` 等の書き込みデータを即座に追跡・永続保持する差分同期エンジン（`memChanges`）を搭載。
@@ -186,7 +186,7 @@ flowchart TD
 RetroCoreTracer-FBB/
 ├── ARCHITECTURE_MANIFEST.md    # 憲法・設計マニフェスト (ADR #001〜#003 収録)
 ├── CMakeLists.txt              # Verilator RTL + C++ ハーネス統合ビルド定義
-├── fbb-plugin.json             # F-BB PPA 5.1 プラグインマニフェスト
+├── fbb-plugin.json             # F-BB PPA プラグインマニフェスト
 ├── README.md                   # 本ドキュメント
 ├── rtl/                        # クリーンルーム Verilog RTL
 │   ├── README.md               # RTL アーキテクチャ・ステートマシン仕様書
@@ -344,8 +344,8 @@ fbb lab ./plugins/RetroCoreTracer-FBB/scenario/
 ```
 
 #### Z80 アセンブラ (`.asm`) 自動連携とリスティングモードのメリット
-- **オープンソース・クロスアセンブラの自動統合 & プラグイン自律型 JIT セットアップ**:
-  - ホスト上の `z80asm`（または `pasmo`）を自動検出し、実行時に 1 パスで Intel HEX とリスティング JSON を生成します。未インストールの環境であっても `scenario/run.sh` が自動検知して JIT（Just-In-Time）インストールを自律実行するため、F-BB 本体の Dockerfile を汚染することなく完全なプラグアンドプレイを実現します。
+- **オープンソース・クロスアセンブラの自動統合 & プラグイン側での JIT セットアップ**:
+  - ホスト上の `z80asm`（または `pasmo`）を自動検出し、実行時に 1 パスで Intel HEX とリスティング JSON を生成します。未インストールの環境であっても `scenario/run.sh` が自動検知して JIT（Just-In-Time）インストールを自動実行するため、F-BB 本体の Dockerfile に影響を与えずに完全なプラグアンドプレイを実現します。
 - **コメント・設計メモの完全保持**:
   - 従来の「HEX 逆アセンブル」では消失していたブロックコメント（`; ==================` など）、各命令のインラインコメント（`; loop counter` など）、および空行の構造がそのまま Code View に表示されます。
 - **マルチファイル・モジュール構成 (`INCLUDE`) の透過的展開**:
