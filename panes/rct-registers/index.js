@@ -3,7 +3,7 @@ export const minApiVersion = 1;
 
 function getRctStore() {
   if (typeof window === 'undefined') return null;
-  if (!window.__RCT_STORE__ || (window.__RCT_STORE__.version || 0) < 12) {
+  if (!window.__RCT_STORE__ || (window.__RCT_STORE__.version || 0) < 13) {
     if (typeof window !== 'undefined' && window.__RCT_STORE__ && window.__RCT_STORE__._channel) {
       try { window.__RCT_STORE__._channel.close(); } catch (e) {}
     }
@@ -43,6 +43,9 @@ function getRctStore() {
       stepCount: 0,
       cycleCount: 0,
       isRunning: false,
+      halted: false,
+      statusMsg: null,
+      hitBpId: null,
       isTimeTraveling: false,
       clockSpeed: 500,
       zoom: 1.0,
@@ -386,7 +389,7 @@ function getRctStore() {
 
     function step(silent = false) {
       const isSilent = typeof silent === 'boolean' ? silent : false;
-      if (state.isTimeTraveling) return false;
+      if (state.isTimeTraveling || state.halted) return false;
 
       // History cap to prevent OOM in long runs (keeps last 50,000 steps)
       if (state.history.length >= 50000) {
@@ -397,6 +400,9 @@ function getRctStore() {
       state.history.push({
         stepCount: state.stepCount,
         cycleCount: state.cycleCount,
+        halted: state.halted,
+        statusMsg: state.statusMsg,
+        hitBpId: state.hitBpId,
         regs: { ...state.regs },
         flags: { ...state.flags },
         bus: { ...state.bus },
@@ -1416,14 +1422,7 @@ const resolveIndexedAddr = (str, item) => {
         } else if (curItem.mnem === 'HALT') {
           nextPcNum = pcNum;
           tCycles = 4;
-          if (state.isRunning) {
-            if (runTimer) {
-              clearInterval(runTimer);
-              runTimer = null;
-            }
-            state.isRunning = false;
-            state.statusMsg = 'CPU HALTED';
-          }
+          state.halted = true;
         }
       }
 
@@ -1468,9 +1467,13 @@ const resolveIndexedAddr = (str, item) => {
         active: true
       };
 
-      // Check if breakpoint hit at new PC
+      // Check if breakpoint hit at new PC or CPU halted
       const hitBp = checkBreakpoints(nextPcHex);
       const isHalted = (curItem && curItem.mnem === 'HALT');
+
+      if (isHalted) {
+        state.halted = true;
+      }
 
       if (hitBp) {
         if (state.isRunning) {
@@ -1478,13 +1481,15 @@ const resolveIndexedAddr = (str, item) => {
         }
         state.hitBpId = hitBp.id;
         state.statusMsg = `BP HIT: 0x${nextPcHex}`;
+      } else if (isHalted) {
+        if (state.isRunning) {
+          stopRunning();
+        }
+        state.hitBpId = null;
+        state.statusMsg = 'CPU HALTED';
       } else {
         state.hitBpId = null;
         state.statusMsg = null;
-      }
-
-      if (isHalted && state.isRunning) {
-        stopRunning();
       }
 
       if (!isSilent) {
@@ -1572,6 +1577,9 @@ const resolveIndexedAddr = (str, item) => {
       }
       state.stepCount = prev.stepCount;
       state.cycleCount = prev.cycleCount;
+      state.halted = !!prev.halted;
+      state.statusMsg = prev.statusMsg || null;
+      state.hitBpId = prev.hitBpId || null;
       state.regs = prev.regs;
       state.flags = prev.flags;
       state.bus = prev.bus;
@@ -1584,6 +1592,9 @@ const resolveIndexedAddr = (str, item) => {
     function reset() {
       stopRunning();
       state.isRunning = false;
+      state.halted = false;
+      state.statusMsg = null;
+      state.hitBpId = null;
       state.stepCount = 0;
       state.cycleCount = 0;
       state.currentPc = (loadedProgramData && loadedProgramData.startPc) ? loadedProgramData.startPc : '0000';
@@ -1625,7 +1636,7 @@ const resolveIndexedAddr = (str, item) => {
     }
 
     function setRunning(running) {
-      if (state.isTimeTraveling && running) return;
+      if ((state.isTimeTraveling || state.halted) && running) return;
       stopRunning();
       state.isRunning = running;
 
@@ -1747,7 +1758,7 @@ const resolveIndexedAddr = (str, item) => {
     }
 
     window.__RCT_STORE__ = {
-      version: 12,
+      version: 13,
       _channel: channel,
       _listeners: listeners,
       getState: () => state,

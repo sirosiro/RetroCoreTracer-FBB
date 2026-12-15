@@ -290,6 +290,8 @@ export default function RetroCoreTracerPane() {
     setBus(prev.bus);
     setCurrentPc(prev.pc);
     setLastExecuted(prev.lastExecuted);
+    setHitBpId(null);
+    setStatusMsg(null);
     syncMmioToFbb(prev.pc, prev.regs, prev.flags, newCycles, false);
   }, [isTimeTraveling, historyRef, stepCount, cycleCount, syncMmioToFbb]);
 
@@ -297,6 +299,8 @@ export default function RetroCoreTracerPane() {
   const handleReset = useCallback(() => {
     if (isTimeTraveling) return;
     setIsRunning(false);
+    setHitBpId(null);
+    setStatusMsg(null);
     setStepCount(0);
     setCycleCount(0);
     setCurrentPc('0000');
