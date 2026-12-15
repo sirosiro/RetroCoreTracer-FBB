@@ -15,9 +15,9 @@ RTL は以下の 4 つの独立した Verilog-2001 モジュールで構成さ�
 │  - UI 観測用プローブ端子 (probe_*) & Undo 状態注入端子 (restore_*)     │
 ├──────────────────┬──────────────────┬──────────────────────────────────┤
 │ z80_registers.v  │ z80_alu.v        │ z80_control.v                    │
-│ ・AF, BC, DE, HL │ ・8-bit 算術論理 │ ・マシンサイクル FSM (M1, M2...) │
-│ ・裏レジスタ群   │ ・フラグ更新計算 │ ・命令デコーダ                   │
-│ ・IX, IY, SP, PC │   (S,Z,H,PV,N,C) │ ・バスタイミング制御             │
+│ ・AF, BC, DE, HL │ ・8/16-bit演算   │ ・マシンサイクル FSM (S_M1_T1〜) │
+│ ・裏レジスタ群   │   (ADD16/ADC16/  │ ・命令デコーダ (Phase 1〜6)      │
+│ ・IX, IY, SP, PC │    SBC16含む)    │ ・バスタイミング制御             │
 └──────────────────┴──────────────────┴──────────────────────────────────┘
 ```
 
@@ -35,46 +35,47 @@ RetroCoreTracer の核である **「Bus Glow（バス発光表示）」** と *
 - `probe_ix[15:0]`, `probe_iy[15:0]`, `probe_sp[15:0]`: インデックス・スタックポインタ。
 - `probe_flags[7:0]`: フラグビット（S, Z, Y, H, X, PV, N, C）。
 - `probe_bus_active`: アドレス/データバスアクセス中フラグ（UIの発光表示トリガー）。
+- `probe_instr_boundary`: 命令境界フラグ。
+- `probe_prefix[2:0]`, `probe_state[6:0]`: 現在の命令プレフィックスおよび FSM ステート番号。
+- `probe_i[7:0]`, `probe_r[7:0]`, `probe_im[1:0]`, `probe_iff1`, `probe_iff2`, `halted`: 特殊レジスタ・割り込み制御状態・HALT 状態。
 
 ### 2.2. タイムトラベル（Undo 復元）用インジェクションポート (Restore In)
-- `restore_en`: 1 の時、通常クロック進行を停止し、外部からレジスタ状態を直接上書き復元する。
-- `restore_pc`, `restore_af`, `restore_bc`, `restore_de`, `restore_hl`, `restore_sp` 等。
+- `restore_en`: 1 の時、通常クロック進行を停止し、外部からレジスタ状態を直接上書き復元する（※`z80_registers.v` 実装上、`restore_en` 時は `r_i, r_r, r_iff1, r_iff2, r_im` は `0` リセットされます）。
+- `restore_pc`, `restore_af`, `restore_bc`, `restore_de`, `restore_hl`, `restore_sp`, `restore_ix`, `restore_iy`, `restore_af_alt`, `restore_bc_alt`, `restore_de_alt`, `restore_hl_alt`, `restore_halted`。
 
 ---
 
 ## 3. 命令実行ステートマシン (FSM)
 
-Z80 の標準的なマシンサイクル（M1〜M5）と T ステート（T1〜T4）をモデル化している。
+`rtl/z80_control.v` は 1ステート = 1クロックのサイクル精度 FSM（`S_M1_T1`〜`S_IDX_CB_WR` の全 69 ステート）として実装されており、`!rst_n` 時は直接 `S_M1_T1` へ初期化されます（下図は主要フェッチ・基本命令遷移の概略）：
 
 ```mermaid
 stateDiagram-v2
-    [*] --> RESET
-    RESET --> M1_T1 : rst_n = 1
+    [*] --> S_M1_T1 : !rst_n -> 初期化 / 命令先頭
     
     state "M1 サイクル (Opcode Fetch)" as M1 {
-        M1_T1 --> M1_T2 : /M1=0, /MREQ=0, /RD=0 (Addr=PC)
-        M1_T2 --> M1_T3 : Opcode latch (DIN), PC = PC + 1
-        M1_T3 --> M1_T4 : Decode instruction
+        S_M1_T1 --> S_M1_T2 : /M1=0, /MREQ=0, /RD=0 (Addr=PC, pc_inc=1)
+        S_M1_T2 --> S_M1_T3 : Wait / Sample
+        S_M1_T3 --> S_M1_T4 : Opcode Latch (DIN) & Decode
     }
 
-    M1_T4 --> EXEC_SINGLE : 単純命令 (NOP, INC r, ADD r...)
-    M1_T4 --> M2_T1_READ : メモリ/即値読出 (LD r, n / JP nn...)
-    M1_T4 --> M2_T1_WRITE : メモリ書込 (LD (HL), r...)
+    S_M1_T4 --> S_M1_T1 : 1クロック実行完了命令 (NOP, LD r,r', ALU r...)
+    S_M1_T4 --> S_M2_T1_RD : 即値/オペランド読出 (LD r,n / JR / JP / CALL 等)
+    S_M1_T4 --> S_MEM_WR_PREP : メモリ書込 (LD (HL),r 等)
+    S_M1_T4 --> S_CB_FETCH_T1 : CB/ED/DD/FD 拡張プレフィックス分岐
 
     state "M2 サイクル (Operand Read)" as M2_READ {
-        M2_T1_READ --> M2_T2_READ : /MREQ=0, /RD=0
-        M2_T2_READ --> M2_T3_READ : Latch operand
+        S_M2_T1_RD --> S_M2_T2_RD : /MREQ=0, /RD=0
     }
 
-    EXEC_SINGLE --> M1_T1
-    M2_T3_READ --> M1_T1
+    S_M2_T2_RD --> S_M1_T1 : オペランド確定・分岐/転送完了
 ```
 
 ---
 
-## 4. 初期実装命令セット (Phase 1 ターゲット)
+## 4. 実装済み命令セット概要 (Phase 1〜6)
 
-Phase 1 では、可観測性とタイムトラベルの完全実証を最優先とし、以下の代表命令をサポートする：
+`rtl/z80_control.v` には基本命令（Phase 1〜2）に加え、Phase 3（`PUSH`/`POP`、`CALL`/`RET`/`RST`、`EX (SP), HL` 等）、Phase 4（`CB` プレフィックス全 256 命令）、Phase 5（`ED` 拡張／`IM`／I/O 命令 ※ブロック I/O `INI/INIR/IND/INDR/OUTI/OTIR/OUTD/OTDR` は現状 NOP フォールバック）、Phase 6（`DD`/`FD`/`DDCB`/`FDCB` インデックス命令）まで実装済みです。以下は代表命令の比較表です（表内の `4T` 等は実機 Z80 仕様の参照 T ステート数であり、本 RTL は 1 ステート = 1 クロック構成のため `NOP`=3clk, `LD r, n`=5clk, `JR e`=5clk, `JP nn`=6clk で動作します）：
 
 | 分類 | 命令 | バイト数 / サイクル | 動作概要 |
 | :--- | :--- | :--- | :--- |
