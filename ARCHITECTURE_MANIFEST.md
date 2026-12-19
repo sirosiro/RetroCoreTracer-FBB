@@ -78,6 +78,7 @@ F-BB 側で過去スナップショットをタイムトラベル閲覧中（`!i
 { "cmd": "step" }
 { "cmd": "backstep" }
 { "cmd": "reset" }
+// 上記以外の入力（例: { "cmd": "state" }）では current_state().to_json() を返却
 // 将来フェーズで実装・UI接続予定: run / stop / load_hex / set_breakpoint / remove_breakpoint
 ```
 

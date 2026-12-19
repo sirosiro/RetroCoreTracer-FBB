@@ -59,7 +59,7 @@
    - 過去状態のシーク中に誤って新規スナップショットや MMIO 書き込みが再生成されるのを防ぐバックフロー・インターロックを完備。
 
 9. **HALT 命令検知・サイクル停止設計**:
-   - `HALT` 命令到達時にランナータイマーを停止します（※現行 JS UI 上の `CPU HALTED` ステータスメッセージ保持および手動ステップ抑制については、ドキュメント整備後に修正予定）。
+   - `HALT` 命令到達時にランナータイマーを停止し、JS UI 上でも `CPU HALTED` ステータスメッセージの保持および手動ステップ抑制を行います（コミット `8b05f9d` で実装済み）。
 
 10. **GTR サブグループ化による整理された Register Monitor レイアウト**:
     - `scenario/config.gtr` にて `Control & Status`, `Main Registers`, `Alternate Registers` に論理分割し、F-BB ダッシュボード上でスクロール不要の美しいマルチカラムカード配置を実現。
@@ -219,9 +219,11 @@ RetroCoreTracer-FBB/
 │   ├── pane.json               # 統合ペインメタデータマニフェスト
 │   └── index.js                # 統合スタジオ UI (ESM React)
 ├── scripts/                    # ユーティリティスクリプト
-│   ├── asm_to_program.py       # Z80 アセンブラ (.asm) リスティング連動パーサ & HEX/JSON 生成
+│   ├── asm_to_program.py       # Z80 アセンブラ (.asm) リスティング連動パーサ & HEX/JSON 生成 (TemporaryDirectory・-I・pasmo フォールバック対応)
 │   ├── hex_to_program.py       # Intel HEX 構造化逆アセンブラ & JSON 生成 (フォールバック用)
 │   └── gen_test_hex.py         # テスト用 Intel HEX / ISA カバレッジプログラム生成スクリプト
+├── tests/                      # 自動回帰テストスイート
+│   └── test_z80_regression.py  # ED 命令 (LD/RETI)・連続 Backstep メモリ Undo・asm_to_program.py 検証
 ├── scenario/                   # F-BB 外部検証テストシナリオ
 │   ├── config.gtr              # GTR (Z80 UIO 17仮想レジスタ・サブグループ定義)
 │   ├── config.dts              # Device Tree (Z80 UIO / ROM0 / RAM0 / UART 標準ノード定義)
@@ -262,22 +264,22 @@ RetroCoreTracer-FBB/
 -----------------------------------------------------------------------------------
 Language                         files          blank        comment           code
 -----------------------------------------------------------------------------------
-JavaScript                           8            840            199          14512
-Verilog-SystemVerilog                4            274            128           2518
-Python                               4            116             84           1415
+JavaScript                           8            840            199          14594
+Verilog-SystemVerilog                4            274            128           2521
+Python                               5            145            151           1587
 Markdown                             5            232              0           1014
 C++                                  2             52             12            577
 JSON                                10              0              0            441
 Assembly                             4             87            165            318
-C/C++ Header                         5             48             11            309
+C/C++ Header                         5             49             11            313
 Bourne Shell                         1             11              6            105
 CMake                                2             11              0             60
 C                                    1             11              1             59
 -----------------------------------------------------------------------------------
-SUM:                                46           1682            606          21328
+SUM:                                47           1712            673          21589
 -----------------------------------------------------------------------------------
 ```
-*(ドキュメント Markdown 等を含む総行数は 23,616 行)*
+*(ドキュメント Markdown 等を含む総行数は 23,974 行)*
 
 ---
 
