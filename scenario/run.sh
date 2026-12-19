@@ -1,4 +1,5 @@
 #!/bin/bash
+# @intent:responsibility Scenario runner handling JIT assembler setup, .asm/.hex compilation, and rct_z80_daemon launch
 # RetroCoreTracer-FBB: Scenario Launcher Script
 SCRIPT_DIR=$(cd "$(dirname "$0")" && pwd)
 PLUGIN_DIR=$(cd "$SCRIPT_DIR/.." && pwd)

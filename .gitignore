@@ -1,6 +1,7 @@
 build/
 bin/
 obj_dir/
+.cache/
 *.o
 *.a
 *.so

@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# @intent:responsibility Z80 .asm assembler wrapper (z80asm/pasmo) producing Intel HEX + comment-preserving listing JSON
 """
 asm_to_program.py - Assemble Z80 ASM files with rich listing & comments preservation
 for RetroCoreTracer-FBB and FPGA-BoardlessBench.

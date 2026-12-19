@@ -21,6 +21,8 @@ struct CpuSnapshot {
     uint16_t af_alt = 0, bc_alt = 0, de_alt = 0, hl_alt = 0;
     uint16_t ix = 0, iy = 0, sp = 0;
     uint8_t flags = 0;
+    uint8_t i = 0, r = 0, im = 0;
+    bool iff1 = false, iff2 = false;
 
     // バス信号
     uint16_t bus_addr = 0;
@@ -71,7 +73,11 @@ struct CpuSnapshot {
            << "\"iy\":\"" << to_hex16(iy) << "\","
            << "\"sp\":\"" << to_hex16(sp) << "\","
            << "\"pc\":\"" << to_hex16(pc) << "\","
-           << "\"i\":\"0x00\",\"r\":\"0x00\",\"im\":0"
+           << "\"i\":\"" << to_hex8(i) << "\","
+           << "\"r\":\"" << to_hex8(r) << "\","
+           << "\"im\":" << (int)im << ","
+           << "\"iff1\":" << (iff1 ? "true" : "false") << ","
+           << "\"iff2\":" << (iff2 ? "true" : "false")
            << "},"
            << "\"flags\":{"
            << "\"s\":" << ((flags >> 7) & 1) << ","

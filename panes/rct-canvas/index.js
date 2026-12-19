@@ -1,3 +1,4 @@
+// @intent:responsibility Interactive zoomable Bus Glow SVG hardware signal visualization canvas pane
 export const minApiVersion = 1;
 import { getRctStore, useRctStore } from '/api/plugins/panes/rct-controller/z80_core.js';
 

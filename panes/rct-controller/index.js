@@ -1,3 +1,4 @@
+// @intent:responsibility RCT execution controller toolbar pane (Run/Pause, Step, Backstep, Reset, speed slider)
 export const minApiVersion = 1;
 import { getRctStore, useRctStore as _useSharedRctStore } from '/api/plugins/panes/rct-controller/z80_core.js';
 function useRctStore() {

@@ -40,8 +40,8 @@ RetroCoreTracer の核である **「Bus Glow（バス発光表示）」** と *
 - `probe_i[7:0]`, `probe_r[7:0]`, `probe_im[1:0]`, `probe_iff1`, `probe_iff2`, `halted`: 特殊レジスタ・割り込み制御状態・HALT 状態。
 
 ### 2.2. タイムトラベル（Undo 復元）用インジェクションポート (Restore In)
-- `restore_en`: 1 の時、通常クロック進行を停止し、外部からレジスタ状態を直接上書き復元する（※`z80_registers.v` 実装上、`restore_en` 時は `r_i, r_r, r_iff1, r_iff2, r_im` は `0` リセットされます）。
-- `restore_pc`, `restore_af`, `restore_bc`, `restore_de`, `restore_hl`, `restore_sp`, `restore_ix`, `restore_iy`, `restore_af_alt`, `restore_bc_alt`, `restore_de_alt`, `restore_hl_alt`, `restore_halted`。
+- `restore_en`: 1 の時、通常クロック進行を停止し、外部からレジスタ状態を直接上書き復元する（`r_i, r_r, r_iff1, r_iff2, r_im` を含む全レジスタを `restore_*` 入力から復元）。
+- `restore_pc`, `restore_af`, `restore_bc`, `restore_de`, `restore_hl`, `restore_sp`, `restore_ix`, `restore_iy`, `restore_af_alt`, `restore_bc_alt`, `restore_de_alt`, `restore_hl_alt`, `restore_i`, `restore_r`, `restore_im`, `restore_iff1`, `restore_iff2`, `restore_halted`。
 
 ---
 

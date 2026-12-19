@@ -1,3 +1,4 @@
+// @intent:responsibility DTS-aware (ROM0 RO / Unmapped / RAM0 RW) 64KB memory map & Hex/ASCII dump pane
 export const minApiVersion = 1;
 import { getRctStore, useRctStore } from '/api/plugins/panes/rct-controller/z80_core.js';
 

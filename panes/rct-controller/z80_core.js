@@ -1,3 +1,4 @@
+// @intent:responsibility Shared Z80 browser-side JS step engine, 64KB memory/DTS guard, BroadcastChannel store, and F-BB MMIO sync
 export const minApiVersion = 1;
 
 

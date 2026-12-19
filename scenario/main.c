@@ -1,3 +1,4 @@
+// @intent:responsibility Scenario verification firmware bridging /dev/uio0 17-register MMIO and UNIX socket daemon
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>

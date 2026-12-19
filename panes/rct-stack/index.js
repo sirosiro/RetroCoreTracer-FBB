@@ -1,3 +1,4 @@
+// @intent:responsibility SP-following 64KB stack Hex/ASCII inspector with TOS word and stack depth readout
 export const minApiVersion = 1;
 import { getRctStore, useRctStore } from '/api/plugins/panes/rct-controller/z80_core.js';
 

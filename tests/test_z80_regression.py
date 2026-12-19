@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# @intent:responsibility Automated regression test suite covering ED instructions, multi-step memory Undo, asm_to_program.py, RCT-5, and CIP-3
 """Automated regression assertion suite for RetroCoreTracer-FBB (RCT-1, 2, 3, 4, 6)."""
 import json
 import os
@@ -355,9 +356,83 @@ def test_rct5_alu_ix_and_reti_iff():
                 proc.kill()
 
 
+def test_special_regs_i_r_im_iff_snapshot_and_backstep():
+    print("[TEST 5] Z80 CIP-3: live I, R, IM, IFF1, IFF2 snapshot & backstep restore...")
+    # 0000: 3E 42    LD A, 0x42
+    # 0002: ED 47    LD I, A
+    # 0004: ED 5E    IM 2
+    # 0006: FB       EI
+    # 0007: 00       NOP
+    # 0008: 76       HALT
+    code = [0x3E, 0x42, 0xED, 0x47, 0xED, 0x5E, 0xFB, 0x00, 0x76]
+
+    with tempfile.TemporaryDirectory(prefix="rct_cip3_") as tmp:
+        hex_path = os.path.join(tmp, "cip3.hex")
+        sock_path = os.path.join(tmp, "z80.sock")
+        with open(hex_path, "w", encoding="utf-8") as f:
+            f.write(make_intel_hex([(0x0000, code)]))
+
+        proc = subprocess.Popen(
+            [DAEMON_BIN, "--hex", hex_path, "--socket", sock_path],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        try:
+            for _ in range(50):
+                if os.path.exists(sock_path):
+                    break
+                time.sleep(0.05)
+            assert os.path.exists(sock_path), "rct_z80_daemon failed to create socket"
+
+            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+                s.settimeout(5.0)
+                s.connect(sock_path)
+
+                init = send_cmd(s, "state")
+                assert init["registers"]["i"] == "0x00"
+                assert init["registers"]["im"] == 0
+                assert init["registers"]["iff1"] is False
+                assert init["registers"]["iff2"] is False
+
+                steps = [init]
+                for _ in range(10):
+                    st = send_cmd(s, "step")
+                    steps.append(st)
+                    if st["halted"]:
+                        break
+
+                final = steps[-1]
+                assert final["halted"], f"Expected HALT, got {final}"
+                assert final["registers"]["i"] == "0x42", f"Expected I=0x42, got {final['registers']}"
+                assert final["registers"]["im"] == 2, f"Expected IM=2, got {final['registers']}"
+                assert parse_hex(final["registers"]["r"]) > 0, f"Expected R>0, got {final['registers']}"
+                assert final["registers"]["iff1"] is True, f"Expected IFF1=True, got {final['registers']}"
+                assert final["registers"]["iff2"] is True, f"Expected IFF2=True, got {final['registers']}"
+
+                # Backstep all the way back to initial state
+                restored = None
+                for _ in range(len(steps) - 1):
+                    restored = send_cmd(s, "backstep")
+
+                assert restored is not None
+                assert restored["registers"]["i"] == "0x00", f"Expected restored I=0x00, got {restored['registers']}"
+                assert restored["registers"]["im"] == 0, f"Expected restored IM=0, got {restored['registers']}"
+                assert restored["registers"]["iff1"] is False, f"Expected restored IFF1=False, got {restored['registers']}"
+                assert restored["registers"]["iff2"] is False, f"Expected restored IFF2=False, got {restored['registers']}"
+                print("  ✓ CIP-3 live I/R/IM/IFF1/IFF2 snapshot & backstep restore PASSED")
+        finally:
+            proc.terminate()
+            try:
+                proc.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+
+
 if __name__ == "__main__":
     test_ed_instructions_and_backstep_registers()
     test_snapshot_history_multistep_memory_undo()
     test_asm_to_program_include_and_cleanup()
     test_rct5_alu_ix_and_reti_iff()
+    test_special_regs_i_r_im_iff_snapshot_and_backstep()
     print("\n✨ ALL RETROCORETRACER-FBB REGRESSION TESTS PASSED")

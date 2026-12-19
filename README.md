@@ -29,7 +29,7 @@
    - **RCT Controller (Top Toolbar)**: Step, Backstep, Run, Stop, Reset, ステップ間隔調整スライダー（`0ms (Turbo)`〜`1000ms`）。
    - **RCT Code View**: 構造化逆アセンブルリスト（`●` ブレークポイント列, `Addr`, `Bytes`, `Label`, `Mnemonic`, `Dest`, `Src`, `Comment` の全 8 列）と実行中 PC 行の追従ハイライト、行クリックによるブレークポイント切替、キーボードショートカット、シンボル/メモリホバーツールチップ、Margin 自動スクロール。各カラム境界のマウスドラッグによる無段階列幅リサイズ機能、および F-BB ダッシュボードの「Save Layout」と連動した列幅の永続保存・復元（`fbb_layout.json` / `localStorage`）を完備（`[Reset Cols]` ボタン付き）。
    - **RCT Core Canvas**: Bus Glow SVG 動的バス発光表示アニメーション、インタラクティブ・ズームスライダー操作。
-   - **RCT Registers & Flags**: メインレジスタ (AF, BC, DE, HL)、裏レジスタ (AF', BC', DE', HL')、インデックス (IX, IY)、特殊レジスタ (SP, PC, および将来の拡張枠 `I, R, IM` [現行固定 `0x00`/`0`])、各フラグ (S, Z, H, PV, N, C)、更新ハイライトバッジ（`[POPPED]`, `[LOADED]` 等）。
+   - **RCT Registers & Flags**: メインレジスタ (AF, BC, DE, HL)、裏レジスタ (AF', BC', DE', HL')、インデックス (IX, IY)、特殊レジスタ (SP, PC、および C++ Daemon 側で実測スナップショット・Undo 復元対応済みの `I, R, IM, IFF1, IFF2`)、各フラグ (S, Z, H, PV, N, C)、更新ハイライトバッジ（`[POPPED]`, `[LOADED]` 等）。
    - **RCT Stack**: Z80 規約準拠スタックポインタ（初期値 `0x0000` / プレデクリメントにより `0xFFFE..0xFFFF` に配置）、`TOS Word [SP]` / `Stack Depth` 表示および `SP` 追従の 64KB Hex/ASCII インスペクタ。
    - **RCT Memory Map & Hex Viewer**: `config.dts` で定義された `ROM0 (0x0000-0x3FFF RO)` / `Unmapped (0x4000-0x7FFF)` / `RAM0 (0x8000-0xFFFF RW)` のメモリ保護・領域可視化とリアルタイム Hex / ASCII ダンプビュー。`ORG` による飛び地配置（`memoryMap`）や、実行による書き込み変更をストア内の `memChanges` で同期保持（不正領域書き込み時は `ROM_WRITE` / `UNMAPPED_WRITE` 違反を検出しブロック）。
    - **RCT Breakpoints**: PC アドレス一致（PC_MATCH）等のブレークポイント登録・管理・ヒット時自動停止。
@@ -52,14 +52,14 @@
 
 7. **F-BB 標準 Register Monitor / Register State Tracer 完全統合**:
    - Z80 の全 17 レジスタ（Control/Status [CTRL, STATUS, CMD, CYCLES], PC, SP, AF, BC, DE, HL, IX, IY, FLAGS, AF', BC', DE', HL'）を F-BB の UIO MMIO 共有メモリ（`/tmp/vfpga_z80`）へマッピング。
-   - F-BB 標準の `Register Monitor` ペインおよび波形アナライザ `Register State Tracer` ペインとゼロ遅延で完全連動。
+   - F-BB 標準の `Register Monitor` ペインおよび波形アナライザ `Register State Tracer` ペインとリアルタイムで完全連動。
 
 8. **TIME-TRAVEL 連動＆非破壊インスペクション・インターロック**:
    - Tracer 上の波形クリックやシークにより、`fbb_dashboard_sync` を介して Z80 の全レジスタ・フラグが過去スナップショットに自動追従。
    - 過去状態のシーク中に誤って新規スナップショットや MMIO 書き込みが再生成されるのを防ぐバックフロー・インターロックを完備。
 
 9. **HALT 命令検知・サイクル停止設計**:
-   - `HALT` 命令到達時にランナータイマーを停止し、JS UI 上でも `CPU HALTED` ステータスメッセージの保持および手動ステップ抑制を行います（コミット `8b05f9d` で実装済み）。
+   - `HALT` 命令到達時にランナータイマーを停止し、JS UI 上でも `CPU HALTED` ステータスメッセージの保持および手動ステップ抑制を行います。
 
 10. **GTR サブグループ化による整理された Register Monitor レイアウト**:
     - `scenario/config.gtr` にて `Control & Status`, `Main Registers`, `Alternate Registers` に論理分割し、F-BB ダッシュボード上でスクロール不要の美しいマルチカラムカード配置を実現。
@@ -207,8 +207,8 @@ RetroCoreTracer-FBB/
 │   ├── snapshot_history.hpp    # タイムトラベル履歴管理 (SnapshotHistory)
 │   ├── z80_daemon.hpp / .cpp   # UNIX ドメインソケット＆MMIO 同期デーモン
 │   └── main.cpp                # スタンドアロン CLI エントリポイント
-├── panes/                      # DPPA v1.0 7 分割マルチペイン群 (JS ステップエンジン内蔵)
-│   ├── rct-controller/         # 実行制御・ステップ間隔調整・JS 命令ステップエンジン
+├── panes/                      # DPPA v1.0 7 分割マルチペイン群 (z80_core.js 共通ストア共有)
+│   ├── rct-controller/         # 実行制御・ステップ間隔調整・共通 z80_core.js (JS ステップエンジン)
 │   ├── rct-code-view/          # 構造化逆アセンブラ・PC追従ペイン (8列)
 │   ├── rct-registers/          # レジスタ・フラグ・変更バッジインスペクタ
 │   ├── rct-stack/              # SP追従・Hex/ASCII スタックインスペクタ
@@ -223,7 +223,7 @@ RetroCoreTracer-FBB/
 │   ├── hex_to_program.py       # Intel HEX 構造化逆アセンブラ & JSON 生成 (フォールバック用)
 │   └── gen_test_hex.py         # テスト用 Intel HEX / ISA カバレッジプログラム生成スクリプト
 ├── tests/                      # 自動回帰テストスイート
-│   └── test_z80_regression.py  # ED 命令 (LD/RETI)・連続 Backstep メモリ Undo・asm_to_program.py 検証
+│   └── test_z80_regression.py  # ED 命令 (LD/RETI)・連続 Backstep メモリ Undo・asm_to_program.py・RCT-5・CIP-3 (I/R/IM/IFF1/IFF2) 検証
 ├── scenario/                   # F-BB 外部検証テストシナリオ
 │   ├── config.gtr              # GTR (Z80 UIO 17仮想レジスタ・サブグループ定義)
 │   ├── config.dts              # Device Tree (Z80 UIO / ROM0 / RAM0 / UART 標準ノード定義)
@@ -264,22 +264,22 @@ RetroCoreTracer-FBB/
 -----------------------------------------------------------------------------------
 Language                         files          blank        comment           code
 -----------------------------------------------------------------------------------
-JavaScript                           8            840            199          14594
-Verilog-SystemVerilog                4            274            128           2521
-Python                               5            145            151           1587
-Markdown                             5            232              0           1014
-C++                                  2             52             12            577
+JavaScript                           9            250             53           4054
+Verilog-SystemVerilog                4            274            128           2546
+Python                               5            165            179           1714
+Markdown                             5            238              0           1044
+C++                                  2             54             12            615
 JSON                                10              0              0            441
+C/C++ Header                         5             49             11            319
 Assembly                             4             87            165            318
-C/C++ Header                         5             49             11            313
-Bourne Shell                         1             11              6            105
-CMake                                2             11              0             60
-C                                    1             11              1             59
+Bourne Shell                         1             10              7            116
+C                                    1             19              1            103
+CMake                                2             11              0             61
 -----------------------------------------------------------------------------------
-SUM:                                47           1712            673          21589
+SUM:                                48           1157            556          11331
 -----------------------------------------------------------------------------------
 ```
-*(ドキュメント Markdown 等を含む総行数は 23,974 行)*
+*(ドキュメント Markdown 等を含む総行数は 13,044 行)*
 
 ---
 
@@ -373,7 +373,7 @@ fbb lab ./plugins/RetroCoreTracer-FBB/scenario/
 - **DTS 準拠のメモリ空間分割 (`ROM0` / `Unmapped` / `RAM0`) とアクセス保護**:
   - `config.dts` に定義されたメモリ空間マップに基づき、`0x0000〜0x3FFF` を読み取り専用領域 (`ROM0 RO`)、`0x4000〜0x7FFF` を未マップ領域 (`Unmapped`)、`0x8000〜0xFFFF` を読み書き可能領域 (`RAM0 RW`) として可視化・保護します。ROM への不正書き込み等はブロック・警告表示され、`ORG` 指定された配置（`memoryMap`）や書き込みデータ（`memChanges` 同期）もリアルタイムに追跡されます。
 
-ブラウザで `http://localhost:8080` を開き、上部ヘッダーの **`+ Add Pane`** ボタン配下にある **`Add-ons & Robotics`** カテゴリから **RetroCoreTracer** の各ペイン（または統合スタジオペイン）を選択すると、Dockview 上にリッチスタジオ UI が展開され、指定したプログラムの逆アセンブラ行・レジスタ・スタック・メモリが自動同期されます。
+ブラウザで `http://localhost:8080` を開き、上部ヘッダーの **`+ Add Pane`** ボタン配下にある **`RetroCoreTracer`** カテゴリから各分割ペイン（または **`Retro Computing & Architecture`** カテゴリから統合スタジオペイン）を選択すると、Dockview 上にリッチスタジオ UI が展開され、指定したプログラムの逆アセンブラ行・レジスタ・スタック・メモリが自動同期されます。
 
 ---
 

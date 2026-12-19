@@ -65,6 +65,11 @@ module z80_registers (
     input  wire [15:0] restore_bc_alt,
     input  wire [15:0] restore_de_alt,
     input  wire [15:0] restore_hl_alt,
+    input  wire [7:0]  restore_i,
+    input  wire [7:0]  restore_r,
+    input  wire [1:0]  restore_im,
+    input  wire        restore_iff1,
+    input  wire        restore_iff2,
 
     // UI プローブ出力 (全レジスタ常時可視化)
     output wire [15:0] probe_af,
@@ -215,11 +220,11 @@ module z80_registers (
             r_sp <= restore_sp;
             r_ix <= restore_ix;
             r_iy <= restore_iy;
-            r_i  <= 8'h00;
-            r_r  <= 8'h00;
-            r_iff1 <= 1'b0;
-            r_iff2 <= 1'b0;
-            r_im <= 2'b00;
+            r_i  <= restore_i;
+            r_r  <= restore_r;
+            r_iff1 <= restore_iff1;
+            r_iff2 <= restore_iff2;
+            r_im <= restore_im;
         end else begin
             // 1. PC 更新
             if (pc_load) begin

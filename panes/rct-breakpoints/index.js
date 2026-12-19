@@ -1,3 +1,4 @@
+// @intent:responsibility PC-match breakpoint registration, toggle, and hit-stop management pane
 export const minApiVersion = 1;
 import { getRctStore, useRctStore } from '/api/plugins/panes/rct-controller/z80_core.js';
 

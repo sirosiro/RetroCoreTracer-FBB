@@ -136,6 +136,11 @@ void Z80Daemon::reset() {
     top_->restore_bc_alt = 0;
     top_->restore_de_alt = 0;
     top_->restore_hl_alt = 0;
+    top_->restore_i = 0;
+    top_->restore_r = 0;
+    top_->restore_im = 0;
+    top_->restore_iff1 = 0;
+    top_->restore_iff2 = 0;
     top_->restore_halted = 0;
     top_->eval();
 
@@ -174,6 +179,11 @@ CpuSnapshot Z80Daemon::capture_snapshot() {
     s.iy = top_->probe_iy;
     s.sp = top_->probe_sp;
     s.flags = top_->probe_flags;
+    s.i = top_->probe_i;
+    s.r = top_->probe_r;
+    s.im = top_->probe_im;
+    s.iff1 = (top_->probe_iff1 != 0);
+    s.iff2 = (top_->probe_iff2 != 0);
 
     s.bus_addr = top_->addr;
     s.bus_din = top_->din;
@@ -433,6 +443,11 @@ CpuSnapshot Z80Daemon::backstep() {
     top_->restore_bc_alt = target.bc_alt;
     top_->restore_de_alt = target.de_alt;
     top_->restore_hl_alt = target.hl_alt;
+    top_->restore_i = target.i;
+    top_->restore_r = target.r;
+    top_->restore_im = target.im;
+    top_->restore_iff1 = target.iff1 ? 1 : 0;
+    top_->restore_iff2 = target.iff2 ? 1 : 0;
     top_->restore_halted = target.halted;
 
     top_->clk = 1; top_->eval();

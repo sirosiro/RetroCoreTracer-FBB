@@ -29,6 +29,11 @@ module z80_top (
     input  wire [15:0] restore_bc_alt,
     input  wire [15:0] restore_de_alt,
     input  wire [15:0] restore_hl_alt,
+    input  wire [7:0]  restore_i,
+    input  wire [7:0]  restore_r,
+    input  wire [1:0]  restore_im,
+    input  wire        restore_iff1,
+    input  wire        restore_iff2,
     input  wire        restore_halted,
 
     // UI 観測用プローブ端子 (Bus Glow & Inspector)
@@ -173,6 +178,11 @@ module z80_top (
         .restore_bc_alt(restore_bc_alt),
         .restore_de_alt(restore_de_alt),
         .restore_hl_alt(restore_hl_alt),
+        .restore_i(restore_i),
+        .restore_r(restore_r),
+        .restore_im(restore_im),
+        .restore_iff1(restore_iff1),
+        .restore_iff2(restore_iff2),
         .probe_af(probe_af),
         .probe_bc(probe_bc),
         .probe_de(probe_de),

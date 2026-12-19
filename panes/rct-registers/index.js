@@ -1,3 +1,4 @@
+// @intent:responsibility Main/alternate Z80 registers, flags, and mutation highlight badge inspector pane
 export const minApiVersion = 1;
 import { getRctStore, useRctStore as _useSharedRctStore } from '/api/plugins/panes/rct-controller/z80_core.js';
 function useRctStore() {

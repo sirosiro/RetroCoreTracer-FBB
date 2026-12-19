@@ -1,3 +1,4 @@
+// @intent:responsibility 8-column structured disassembly/listing view with PC tracking, breakpoints, hover tips, and resizable columns
 export const minApiVersion = 1;
 import { getRctStore, useRctStore } from '/api/plugins/panes/rct-controller/z80_core.js';
 
