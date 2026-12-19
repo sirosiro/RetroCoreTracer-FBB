@@ -91,7 +91,7 @@ module z80_alu (
             6'd3: begin // SBC A, s
                 sum9 = {1'b0, in_a} - {1'b0, in_b} - {8'h00, carry_in};
                 res  = sum9[7:0];
-                half_carry = (in_a[3:0] < (in_b[3:0] + {3'b0, carry_in}));
+                half_carry = ({1'b0, in_a[3:0]} < ({1'b0, in_b[3:0]} + {4'b0, carry_in}));
                 overflow   = ((in_a[7] != in_b[7]) && (res[7] != in_a[7]));
                 out_f = {res[7], (res == 8'h00), res[5], half_carry, res[3], overflow, 1'b1, sum9[8]};
             end

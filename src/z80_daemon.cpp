@@ -8,11 +8,13 @@
 #include <sys/stat.h>
 #include <fcntl.h>
 #include <unistd.h>
+#include <poll.h>
 #include <csignal>
+#include <cerrno>
 #include <cstring>
 
-static volatile bool g_running = true;
-static void sig_handler(int) { g_running = false; }
+static volatile sig_atomic_t g_running = 1;
+static void sig_handler(int) { g_running = 0; }
 
 Z80Daemon::Z80Daemon() {
     top_ = std::make_unique<Vz80_top>();
@@ -521,8 +523,14 @@ void Z80Daemon::run_standalone_test(size_t max_steps) {
 }
 
 void Z80Daemon::run_socket_server(const std::string& socket_path) {
-    signal(SIGINT, sig_handler);
-    signal(SIGTERM, sig_handler);
+    g_running = 1;
+    struct sigaction sa{};
+    sa.sa_handler = sig_handler;
+    sigemptyset(&sa.sa_mask);
+    sa.sa_flags = 0; // Do not set SA_RESTART so SIGINT/SIGTERM interrupts blocking syscalls
+    sigaction(SIGINT, &sa, nullptr);
+    sigaction(SIGTERM, &sa, nullptr);
+    signal(SIGPIPE, SIG_IGN);
 
     int server_fd = socket(AF_UNIX, SOCK_STREAM, 0);
     if (server_fd < 0) {
@@ -549,7 +557,20 @@ void Z80Daemon::run_socket_server(const std::string& socket_path) {
 
     std::cout << " Z80Daemon listening on UNIX socket: " << socket_path << std::endl;
 
+    struct pollfd pfd{};
+    pfd.fd = server_fd;
+    pfd.events = POLLIN;
+
     while (g_running) {
+        int pr = poll(&pfd, 1, 200);
+        if (pr == 0) continue;
+        if (pr < 0) {
+            if (errno == EINTR) continue;
+            perror("poll");
+            break;
+        }
+        if (!(pfd.revents & POLLIN)) continue;
+
         int client_fd = accept(server_fd, nullptr, nullptr);
         if (client_fd >= 0) {
             handle_client(client_fd);
@@ -566,7 +587,11 @@ void Z80Daemon::handle_client(int client_fd) {
     char buf[4096];
     while (g_running) {
         ssize_t n = read(client_fd, buf, sizeof(buf) - 1);
-        if (n <= 0) break;
+        if (n < 0) {
+            if (errno == EINTR && g_running) continue;
+            break;
+        }
+        if (n == 0) break;
         buf[n] = '\0';
         std::string req(buf);
 

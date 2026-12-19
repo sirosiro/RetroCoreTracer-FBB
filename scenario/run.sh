@@ -98,20 +98,30 @@ if [ ! -f "$PLUGIN_DIR/bin/rct_z80_daemon" ]; then
     cmake --build "$PLUGIN_DIR/build" >/dev/null 2>&1
 fi
 
-if [ -f "$PLUGIN_DIR/bin/rct_z80_daemon" ]; then
-    echo "[Scenario] Starting RCT Z80 Daemon in background with HEX: $HEX_PATH"
-    "$PLUGIN_DIR/bin/rct_z80_daemon" --hex "$HEX_PATH" --socket /tmp/rct_z80.sock > /tmp/rct_z80_daemon.log 2>&1 &
-    DAEMON_PID=$!
-    trap "kill $DAEMON_PID 2>/dev/null || true" EXIT INT TERM
-else
-    echo "[Scenario Warning] Failed to start rct_z80_daemon (binary not found)."
-fi
-
 if [ "$FBB_ACTIVE" = "1" ]; then
+    if [ -f "$PLUGIN_DIR/bin/rct_z80_daemon" ]; then
+        echo "[Scenario] Starting RCT Z80 Daemon in background with HEX: $HEX_PATH"
+        rm -f /tmp/rct_z80.sock
+        "$PLUGIN_DIR/bin/rct_z80_daemon" --hex "$HEX_PATH" --socket /tmp/rct_z80.sock > /tmp/rct_z80_daemon.log 2>&1 &
+        DAEMON_PID=$!
+        trap "kill -TERM $DAEMON_PID 2>/dev/null || true; wait $DAEMON_PID 2>/dev/null || true; rm -f /tmp/rct_z80.sock" EXIT INT TERM
+        for _ in $(seq 1 60); do
+            if [ -S /tmp/rct_z80.sock ]; then
+                break
+            fi
+            if ! kill -0 "$DAEMON_PID" 2>/dev/null; then
+                echo "[Scenario Warning] rct_z80_daemon exited prematurely (see /tmp/rct_z80_daemon.log)"
+                break
+            fi
+            sleep 0.05
+        done
+    else
+        echo "[Scenario Warning] Failed to start rct_z80_daemon (binary not found)."
+    fi
     cd "$SCRIPT_DIR"
     ./test_bin
 else
-    # Direct execution or standalone lab
+    # Direct execution or standalone lab (scenario_runner.sh re-invokes run.sh with FBB_ACTIVE=1)
     RUNNER="${FBB_ROOT:-$SCRIPT_DIR/../../FPGA-BoardlessBench}/tests/scenario_runner.sh"
     if [ -f "$RUNNER" ]; then
         "$RUNNER" "$SCRIPT_DIR" "${ORIG_ARGS[@]}"

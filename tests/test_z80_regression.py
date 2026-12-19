@@ -257,8 +257,107 @@ def test_asm_to_program_include_and_cleanup():
         print("  ✓ RCT-6 relative INCLUDE, listing output, and zero /tmp/_rct_* leaks PASSED")
 
 
+def test_rct5_alu_ix_and_reti_iff():
+    print("[TEST 4] Z80 RCT-5: SBC H-flag, LD H/L,(IX+d) preserves IX, RETI restores IFF1/IFF2...")
+    # Program:
+    # 0000: 37           SCF              ; C = 1
+    # 0001: 3E 10        LD A, 0x10
+    # 0003: DE 0F        SBC A, 0x0F      ; 0x10 - 0x0F - 1 = 0x00, H MUST be 1 (borrow from bit 4!)
+    # 0005: DD 21 00 20  LD IX, 0x2000
+    # 0009: 26 AA        LD H, 0xAA
+    # 000B: 2E BB        LD L, 0xBB
+    # 000D: DD 74 00     LD (IX+0), H     ; writes real H (0xAA) to 0x2000 (not IXH!)
+    # 0010: DD 75 01     LD (IX+1), L     ; writes real L (0xBB) to 0x2001 (not IXL!)
+    # 0013: 26 00        LD H, 0x00
+    # 0015: 2E 00        LD L, 0x00
+    # 0017: DD 66 00     LD H, (IX+0)     ; loads H = 0xAA WITHOUT modifying IX!
+    # 001A: DD 6E 01     LD L, (IX+1)     ; loads L = 0xBB WITHOUT modifying IX!
+    # 001D: 31 00 30     LD SP, 0x3000
+    # 0020: FB           EI               ; IFF1 = 1, IFF2 = 1
+    # 0021: CD 2A 00     CALL 0x002A
+    # 0024: ED 57        LD A, I          ; P/V flag reflects IFF2
+    # 0026: 76           HALT
+    # 002A: ED 4D        RETI
+    code = [
+        0x37,
+        0x3E, 0x10,
+        0xDE, 0x0F,
+        0xDD, 0x21, 0x00, 0x20,
+        0x26, 0xAA,
+        0x2E, 0xBB,
+        0xDD, 0x74, 0x00,
+        0xDD, 0x75, 0x01,
+        0x26, 0x00,
+        0x2E, 0x00,
+        0xDD, 0x66, 0x00,
+        0xDD, 0x6E, 0x01,
+        0x31, 0x00, 0x30,
+        0xFB,
+        0xCD, 0x2A, 0x00,
+        0xED, 0x57,
+        0x76,
+    ]
+    reti = [0xED, 0x4D]
+
+    with tempfile.TemporaryDirectory(prefix="rct_rct5_") as tmp:
+        hex_path = os.path.join(tmp, "rct5.hex")
+        sock_path = os.path.join(tmp, "z80.sock")
+        with open(hex_path, "w", encoding="utf-8") as f:
+            f.write(make_intel_hex([(0x0000, code), (0x002A, reti), (0x2000, [0x00, 0x00])]))
+
+        proc = subprocess.Popen(
+            [DAEMON_BIN, "--hex", hex_path, "--socket", sock_path],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        try:
+            for _ in range(50):
+                if os.path.exists(sock_path):
+                    break
+                time.sleep(0.05)
+            assert os.path.exists(sock_path), "rct_z80_daemon failed to create socket"
+
+            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+                s.settimeout(5.0)
+                s.connect(sock_path)
+
+                history = [send_cmd(s, "state")]
+                for _ in range(30):
+                    st = send_cmd(s, "step")
+                    history.append(st)
+                    if st["halted"]:
+                        break
+
+                final = history[-1]
+                assert final["halted"], f"Expected CPU to HALT cleanly, stuck at {final}"
+
+                sbc_steps = [h for h in history if parse_hex(h["pc"]) == 0x0005]
+                assert sbc_steps, f"Did not reach PC=0x0005 after SBC A, 0x0F; PCs={[h['pc'] for h in history]}"
+                sbc_st = sbc_steps[0]
+                assert (parse_hex(sbc_st["registers"]["af"]) >> 8) == 0x00, f"SBC result wrong: {sbc_st}"
+                assert sbc_st["flags"]["h"] == 1, f"RCT-5 FAILED: SBC A, 0x0F (0x10-0x0F-1) must set H=1, got {sbc_st['flags']}"
+
+                ix = parse_hex(final["registers"]["ix"])
+                hl = parse_hex(final["registers"]["hl"])
+                assert ix == 0x2000, f"RCT-5 FAILED: IX corrupted by LD H/L,(IX+d)! got {hex(ix)}"
+                assert hl == 0xAABB, f"RCT-5 FAILED: Expected HL=0xAABB from LD (IX+d),H/L + LD H/L,(IX+d), got {hex(hl)}"
+
+                ldai_steps = [h for h in history if parse_hex(h["pc"]) == 0x0026]
+                assert ldai_steps, "Did not reach PC=0x0026 after LD A, I"
+                assert ldai_steps[0]["flags"]["pv"] == 1, f"RCT-5 FAILED: Expected IFF2/PV=1 after EI+RETI, got {ldai_steps[0]['flags']}"
+                print("  ✓ RCT-5 SBC H-flag, LD H/L,(IX+d) preserves IX, and RETI IFF2 PASSED")
+        finally:
+            proc.terminate()
+            try:
+                proc.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+
+
 if __name__ == "__main__":
     test_ed_instructions_and_backstep_registers()
     test_snapshot_history_multistep_memory_undo()
     test_asm_to_program_include_and_cleanup()
+    test_rct5_alu_ix_and_reti_iff()
     print("\n✨ ALL RETROCORETRACER-FBB REGRESSION TESTS PASSED")

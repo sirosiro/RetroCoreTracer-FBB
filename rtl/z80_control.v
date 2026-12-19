@@ -560,6 +560,11 @@ module z80_control (
                 pc_new = {bus_din, mem_data_buf};
                 sp_wr_en = 1'b1;
                 sp_new = sp_out + 16'd2;
+                if (prefix_ed && (ed_opcode == 8'h4D || ed_opcode == 8'h45)) begin // RETI / RETN restore IFF1 <= IFF2
+                    iff_wr_en = 1'b1;
+                    iff1_val  = iff2_out;
+                    iff2_val  = iff2_out;
+                end
             end
 
             S_RST_PUSH_LO: begin
@@ -782,13 +787,18 @@ module z80_control (
             // Phase 6: インデックス (IX+d) / (IY+d) 組合せ制御
             S_IDX_DISP_FETCH: begin
                 pc_inc = 1'b1; // ディスプレースメント d 読出時に PC++
+                if (opcode[7:6] == 2'b01 && opcode[5:3] == 3'b110) begin // LD (IX+d), r: H/L は実レジスタを使用
+                    index_mode = 2'd0;
+                    reg_src_sel = opcode[2:0];
+                end
             end
 
             S_IDX_IMM_N: begin
                 pc_inc = 1'b1; // 即値 n 読出時に PC++
             end
 
-            S_IDX_MEM_RD: begin // LD r, (IX+d) コミット
+            S_IDX_MEM_RD: begin // LD r, (IX+d) コミット: H/L は実レジスタを使用 (IXH/IXL ではない)
+                index_mode = 2'd0;
                 reg_wr_en = 1'b1;
                 reg_dst_sel = opcode[5:3];
                 reg_wr_data = bus_din;
