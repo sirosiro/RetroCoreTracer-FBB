@@ -139,6 +139,11 @@ public:
         return history_.empty() ? empty : history_.back();
     }
 
+    const CpuSnapshot& current_checkpoint() const {
+        static CpuSnapshot empty;
+        return checkpoints_.empty() ? empty : checkpoints_.back();
+    }
+
     size_t size() const {
         return history_.size();
     }

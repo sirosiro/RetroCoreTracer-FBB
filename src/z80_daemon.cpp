@@ -409,8 +409,8 @@ CpuSnapshot Z80Daemon::backstep() {
         return history_.current();
     }
 
-    // 現在のスナップショットで書き換えられたメモリを逆順に復元
-    const auto& curr = history_.current();
+    // 現在のチェックポイントで書き換えられたメモリを逆順に復元
+    const auto& curr = history_.current_checkpoint();
     for (auto it = curr.memory_undo.rbegin(); it != curr.memory_undo.rend(); ++it) {
         memory_.write(it->first, it->second);
     }

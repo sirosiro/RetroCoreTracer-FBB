@@ -2556,7 +2556,7 @@ export default function RctCodeViewPane(props = {}) {
                 }
               },
                 React.createElement('td', { style: { padding: '2px 6px', color: '#475569' } }, ''),
-                React.createElement('td', { colSpan: 7, style: { padding: '2px 6px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } }, p.comment || '')
+                React.createElement('td', { colSpan: 7, style: { padding: '2px 6px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' } }, p.comment || p.mnem || '')
               );
             }
             if (p.isLabel) {

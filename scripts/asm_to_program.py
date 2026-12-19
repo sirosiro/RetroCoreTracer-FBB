@@ -99,51 +99,53 @@ def assemble_z80(asm_path, hex_path, json_path):
         sys.stderr.write("Please install via: apt-get install -y z80asm (or pasmo)\n")
         return False
 
-    temp_bin = "/tmp/_rct_asm_out.bin"
-    if os.path.exists(temp_bin):
-        os.remove(temp_bin)
-
+    import tempfile
     listing_lines = []
     mem_map = {}
     first_pc = None
 
-    if has_z80asm:
-        norm_asm = "/tmp/_rct_norm.asm"
-        normalize_asm_for_z80asm(asm_path, norm_asm)
-        # z80asm -l outputs listing to stderr and binary to temp_bin
-        cmd = ["z80asm", "-l", "-o", temp_bin, norm_asm]
-        res = subprocess.run(cmd, capture_output=True, text=True)
-        if res.returncode == 0:
-            listing_lines = (res.stderr or "").splitlines()
-        else:
-            sys.stderr.write(f"[asm_to_program] z80asm failed:\n{res.stdout}\n{res.stderr}\n")
-            if has_pasmo:
-                sys.stderr.write("[asm_to_program] Gracefully falling back to pasmo...\n")
-                has_z80asm = False
-            else:
-                return False
+    with tempfile.TemporaryDirectory(prefix="rct_asm_") as temp_dir:
+        temp_bin = os.path.join(temp_dir, "out.bin")
+        norm_asm = os.path.join(temp_dir, "norm.asm")
 
-    if not has_z80asm and has_pasmo:
-        # pasmo fallback
-        cmd = ["pasmo", "--hex", asm_path, hex_path]
-        res = subprocess.run(cmd, capture_output=True, text=True)
-        if res.returncode != 0:
-            sys.stderr.write(f"[asm_to_program] pasmo failed:\n{res.stdout}\n{res.stderr}\n")
-            return False
-        # When falling back to pasmo without listing, fallback to hex_to_program.py
-        import hex_to_program
-        mem, min_a, max_a = hex_to_program.parse_intel_hex(hex_path)
-        prog = hex_to_program.disassemble_z80(mem, min_a, max_a)
-        import json
-        with open(json_path, "w") as f:
-            json.dump({
-                "hexFile": os.path.basename(asm_path),
-                "startPc": f"{min_a:04X}",
-                "program": prog,
-                "memory": [mem.get(i, 0) for i in range(min_a, min(min_a + 256, 65536))]
-            }, f, indent=2)
-        print(f"[ASM2JSON] Converted {asm_path} via pasmo fallback -> {hex_path} & {json_path}")
-        return True
+        if has_z80asm:
+            normalize_asm_for_z80asm(asm_path, norm_asm)
+            asm_dir = os.path.dirname(os.path.abspath(asm_path))
+            # z80asm -l outputs listing to stderr and binary to temp_bin
+            cmd = ["z80asm", "-I", asm_dir, "-l", "-o", temp_bin, norm_asm]
+            res = subprocess.run(cmd, capture_output=True, text=True)
+            if res.returncode == 0:
+                listing_lines = (res.stderr or "").splitlines()
+            else:
+                sys.stderr.write(f"[asm_to_program] z80asm failed:\n{res.stdout}\n{res.stderr}\n")
+                if has_pasmo:
+                    sys.stderr.write("[asm_to_program] Gracefully falling back to pasmo...\n")
+                    has_z80asm = False
+                else:
+                    return False
+
+        if not has_z80asm and has_pasmo:
+            # pasmo fallback
+            asm_dir = os.path.dirname(os.path.abspath(asm_path))
+            cmd = ["pasmo", "-I", asm_dir, "--hex", asm_path, hex_path]
+            res = subprocess.run(cmd, capture_output=True, text=True)
+            if res.returncode != 0:
+                sys.stderr.write(f"[asm_to_program] pasmo failed:\n{res.stdout}\n{res.stderr}\n")
+                return False
+            # When falling back to pasmo without listing, fallback to hex_to_program.py
+            import hex_to_program
+            mem, min_a, max_a = hex_to_program.parse_intel_hex(hex_path)
+            prog = hex_to_program.disassemble_z80(mem, min_a, max_a)
+            import json
+            with open(json_path, "w") as f:
+                json.dump({
+                    "hexFile": os.path.basename(asm_path),
+                    "startPc": f"{min_a:04X}",
+                    "program": prog,
+                    "memory": [mem[i] for i in range(min_a, min(min_a + 256, 65536))]
+                }, f, indent=2)
+            print(f"[ASM2JSON] Converted {asm_path} via pasmo fallback -> {hex_path} & {json_path}")
+            return True
 
     # Parse listing from z80asm
     program = []
@@ -163,7 +165,7 @@ def assemble_z80(asm_path, hex_path, json_path):
         # File section header / footer comments
         if line.startswith("# File "):
             fname = os.path.basename(line.replace("# File ", "").strip())
-            if fname.startswith("_rct_norm"):
+            if fname in ("norm.asm", "_rct_norm.asm"):
                 fname = os.path.basename(asm_path)
             program.append({
                 "addr": "", "bytes": "", "label": "", "mnem": "",
@@ -177,6 +179,8 @@ def assemble_z80(asm_path, hex_path, json_path):
             continue
 
         addr_hex = line[:4].upper()
+        if not re.match(r'^[0-9A-F]{4}$', addr_hex):
+            continue
         addr_int = int(addr_hex, 16)
         rest = line[4:]
 

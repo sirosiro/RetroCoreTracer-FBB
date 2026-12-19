@@ -1228,6 +1228,7 @@ module z80_control (
                     bus_mreq_n <= 1'b1;
                     prefix_dd <= 1'b0;
                     prefix_fd <= 1'b0;
+                    prefix_ed <= 1'b0;
                     state <= S_M1_T1;
                 end
 
@@ -1422,6 +1423,7 @@ module z80_control (
                     bus_mreq_n <= 1'b1;
                     prefix_dd <= 1'b0;
                     prefix_fd <= 1'b0;
+                    prefix_ed <= 1'b0;
                     state <= S_M1_T1;
                 end
 
@@ -1466,6 +1468,7 @@ module z80_control (
                     bus_mreq_n <= 1'b1;
                     prefix_dd <= 1'b0;
                     prefix_fd <= 1'b0;
+                    prefix_ed <= 1'b0;
                     state <= S_M1_T1;
                 end
 
@@ -1577,14 +1580,14 @@ module z80_control (
                     bus_rd_n <= 1'b1;
                     bus_mreq_n <= 1'b1;
                     bus_m1_n <= 1'b1;
-                    if ((bus_din & 8'hC7) == 8'h43) begin // LD (nn), dd
-                        bus_addr <= pc_in;
+                    if ((bus_din & 8'hCF) == 8'h43) begin // LD (nn), dd
+                        bus_addr <= pc_in + 16'd1;
                         bus_mreq_n <= 1'b0;
                         bus_rd_n <= 1'b0;
                         probe_bus_active <= 1'b1;
                         state <= S_ED_NN_RD_LO;
-                    end else if ((bus_din & 8'hC7) == 8'h4B) begin // LD dd, (nn)
-                        bus_addr <= pc_in;
+                    end else if ((bus_din & 8'hCF) == 8'h4B) begin // LD dd, (nn)
+                        bus_addr <= pc_in + 16'd1;
                         bus_mreq_n <= 1'b0;
                         bus_rd_n <= 1'b0;
                         probe_bus_active <= 1'b1;
@@ -1658,7 +1661,7 @@ module z80_control (
 
                 S_ED_NN_RD_LO: begin
                     imm_low <= bus_din;
-                    bus_addr <= pc_in;
+                    bus_addr <= pc_in + 16'd1;
                     bus_mreq_n <= 1'b0;
                     bus_rd_n <= 1'b0;
                     probe_bus_active <= 1'b1;
@@ -1667,7 +1670,7 @@ module z80_control (
 
                 S_ED_NN_RD_HI: begin
                     target_addr <= {bus_din, imm_low};
-                    if ((ed_opcode & 8'hC7) == 8'h43) begin // LD (nn), dd
+                    if ((ed_opcode & 8'hCF) == 8'h43) begin // LD (nn), dd
                         temp16 <= get_pair16(ed_opcode[5:4], bc_out, de_out, hl_out, sp_out);
                         bus_addr <= {bus_din, imm_low};
                         case (ed_opcode[5:4])
