@@ -363,7 +363,7 @@ fbb lab ./plugins/RetroCoreTracer-FBB/scenario/
 
 #### Z80 アセンブラ (`.asm`) 自動連携とリスティングモードのメリット
 - **オープンソース・クロスアセンブラの自動統合 & プラグイン側での JIT セットアップ**:
-  - ホスト上の `z80asm`（または `pasmo`）を自動検出し、実行時に 1 パスで Intel HEX とリスティング JSON を生成します。未インストールの環境であっても `scenario/run.sh` が自動検知して JIT（Just-In-Time）インストールを自動実行するため、F-BB 本体の Dockerfile に影響を与えずに完全なプラグアンドプレイを実現します。
+  - ホスト上の `z80asm`（または `pasmo`）を自動検出し、実行時に 1 パスで Intel HEX とリスティング JSON を生成します。未インストールの環境であっても Linux / `apt` 環境（ネットワーク接続およびインストール権限あり）では `scenario/run.sh` が自動検知して JIT（Just-In-Time）インストールを実行するため、F-BB 本体の Dockerfile を変更せずに導入できます。
 - **コメント・設計メモの完全保持**:
   - 従来の「HEX 逆アセンブル」では消失していたブロックコメント（`; ==================` など）、各命令のインラインコメント（`; loop counter` など）、および空行の構造がそのまま Code View に表示されます。
 - **マルチファイル・モジュール構成 (`INCLUDE`) の透過的展開**:
@@ -376,6 +376,10 @@ fbb lab ./plugins/RetroCoreTracer-FBB/scenario/
 ブラウザで `http://localhost:8080` を開き、上部ヘッダーの **`+ Add Pane`** ボタン配下にある **`RetroCoreTracer`** カテゴリから各分割ペイン（または **`Retro Computing & Architecture`** カテゴリから統合スタジオペイン）を選択すると、Dockview 上にリッチスタジオ UI が展開され、指定したプログラムの逆アセンブラ行・レジスタ・スタック・メモリが自動同期されます。
 
 ---
+
+> **実行環境・関連プラグイン**
+> - **動作前提**: F-BB 本体の実行（`fbb lab` / `fbb test`）は **Linux / Docker（Dev Container）環境** が必須です（macOS ネイティブ上では `linux/i2c-dev.h` 不在のため実行できません）。RTL ビルドは Verilator 4.x / 5.x（`5.048` 互換対応済み）で確認されています。
+> - **姉妹プラグイン（F-BB エコシステム）**: [SpaceGuidance-FBB](https://github.com/sirosiro/SpaceGuidance-FBB) / [GridAligner-FBB](https://github.com/sirosiro/GridAligner-FBB)
 
 ## ライセンス (License)
 

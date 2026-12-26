@@ -47,7 +47,7 @@ RetroCoreTracer の核である **「Bus Glow（バス発光表示）」** と *
 
 ## 3. 命令実行ステートマシン (FSM)
 
-`rtl/z80_control.v` は 1ステート = 1クロックのサイクル精度 FSM（`S_M1_T1`〜`S_IDX_CB_WR` の全 69 ステート）として実装されており、`!rst_n` 時は直接 `S_M1_T1` へ初期化されます（下図は主要フェッチ・基本命令遷移の概略）：
+`rtl/z80_control.v` は 1ステート = 1クロックのサイクル精度 FSM（`S_M1_T1`〜`S_IDX_CB_WR` の有効 67 ステート：ID `0〜68` のうち未使用 2 予約番号 `7'd33`/`7'd36` を Verilator 5.048 `UNUSEDPARAM` 対策でコメントアウト済み）として実装されており、`!rst_n` 時は直接 `S_M1_T1` へ初期化されます（下図は主要フェッチ・基本命令遷移の概略）：
 
 ```mermaid
 stateDiagram-v2
@@ -62,7 +62,7 @@ stateDiagram-v2
     S_M1_T4 --> S_M1_T1 : 1クロック実行完了命令 (NOP, LD r,r', ALU r...)
     S_M1_T4 --> S_M2_T1_RD : 即値/オペランド読出 (LD r,n / JR / JP / CALL 等)
     S_M1_T4 --> S_MEM_WR_PREP : メモリ書込 (LD (HL),r 等)
-    S_M1_T4 --> S_CB_FETCH_T1 : CB/ED/DD/FD 拡張プレフィックス分岐
+    S_M1_T3 --> S_CB_FETCH_T2 : CB/ED/DD/FD 拡張プレフィックス分岐 (S_IDX_CB_DISP / S_ED_FETCH_T2 等)
 
     state "M2 サイクル (Operand Read)" as M2_READ {
         S_M2_T1_RD --> S_M2_T2_RD : /MREQ=0, /RD=0
