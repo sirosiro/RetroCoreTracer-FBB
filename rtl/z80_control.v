@@ -141,10 +141,10 @@ module z80_control (
     localparam S_EX_SP_HL_WR_HI  = 7'd32;
 
     // Phase 4 追加ステート (CB プレフィックス全 256 命令)
-    localparam S_CB_FETCH_T1     = 7'd33;
+    // (7'd33: reserved S_CB_FETCH_T1 / unused)
     localparam S_CB_FETCH_T2     = 7'd34;
     localparam S_CB_EXEC         = 7'd35;
-    localparam S_CB_MEM_RD_T1    = 7'd36;
+    // (7'd36: reserved S_CB_MEM_RD_T1 / unused)
     localparam S_CB_MEM_RD_T2    = 7'd37;
     localparam S_CB_MEM_BIT_EX   = 7'd38;
     localparam S_CB_MEM_WR_T1    = 7'd39;
